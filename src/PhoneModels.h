@@ -51,8 +51,8 @@ BOOL modelIsDesktop(int m);
 #define SIZE_MAX_PCT 1.6
 SizeRange sizeRange(int m);
 // 手机的推荐宽度（显示大小的 100%）是表里 w 乘这个数（表里的 w、h 是早先给输入法留位置时定的）：
-// 画面铺满时字要更大一些。Pura X View 实测 700 合适：980 × 0.715 ≈ 700
-#define FULL_SCALE 0.715
+// 画面铺满时字要更大一些。Pura X View 实测 740 合适：980 × 0.755 ≈ 740
+#define FULL_SCALE 0.755
 // 手机画面在状态栏、手势条之外再让出的高度（毫米）：Pura X View 实测 780 宽时 1170 刚好，按物理尺寸算是 1190，差约 2.1mm
 #define FULL_EXTRA_MM 2.1
 // 推荐宽度，显示大小的 100%：电脑取表里的 w，手机再乘 FULL_SCALE
