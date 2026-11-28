@@ -101,28 +101,23 @@
     [self buildPresets];
 }
 
+// 设置的格式版本。1.8.1 及以前的设置（尺寸按旧基准、可能是半屏）不再换算，升级后整套用默认值重来；
+// 恢复显示器用的标记、菜单栏图标位置这类系统状态不动
+#define SETTINGS_VERSION 2
+
 - (void)load {
+    if ([self.ud integerForKey:@"settingsVersion"] < SETTINGS_VERSION) {
+        for (NSString *k in @[ @"model", @"w", @"h", @"presets", @"full", @"halfRemoved", @"scrollPct", @"followUU", @"lastPhone", @"portrait" ]) {
+            [self.ud removeObjectForKey:k];
+        }
+        [self.ud setInteger:SETTINGS_VERSION forKey:@"settingsVersion"];
+    }
     _model = modelIndexByName([self.ud stringForKey:@"model"] ?: @"");
     if (_model < 0) {
         _model = DEFAULT_MODEL;
     }
     _w = (int)[self.ud integerForKey:@"w"] ?: baseW(_model);
     _h = (int)[self.ud integerForKey:@"h"] ?: [self defaultH:_model w:_w];
-    // 1.7 及以前有半屏（给输入法留位置），1.8 起手机只铺满。存的是半屏尺寸的（宽高比更接近表里的半屏比例）换算一次，
-    // 显示大小的比例不变；已经是铺满尺寸的不动。只换一次，之后用户自己调矮的不再改
-    if (![self.ud boolForKey:@"halfRemoved"]) {
-        [self.ud setBool:YES forKey:@"halfRemoved"];
-        [self.ud removeObjectForKey:@"full"];
-        if (!modelIsDesktop(_model)) {
-            double r = (double)_h / _w, half = (double)kModels[_model].h / kModels[_model].w;
-            double full = (double)portraitH(_model, baseW(_model)) / baseW(_model);
-            if (fabs(r - half) < fabs(r - full)) {
-                // 半屏尺寸的 100% 是表里的 w
-                _w = roundStep(_w * (double)baseW(_model) / kModels[_model].w);
-                _h = [self defaultH:_model w:_w];
-            }
-        }
-    }
     _w = clampW(sizeRange(_model), _w);
     _h = clampH(sizeRange(_model), _h);
     _ratio = (double)_h / _w;

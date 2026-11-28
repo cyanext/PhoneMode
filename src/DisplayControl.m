@@ -20,7 +20,6 @@ static SizeRange curRange;                // 档位的范围：手机和电脑�
 // 才用开启前拍的快照。恢复只临时生效（kCGConfigureForSession），不改用户配置，错了也不会被系统记住。
 // 镜像设好时记一个标记，恢复后清掉；启动时发现还在，说明上次被强杀或崩溃，同样恢复一次
 #define PENDING_KEY @"restorePending"
-#define LEGACY_KEY @"restore" // 1.2 及以前记的各屏原分辨率，现在只当作「上次没恢复」的标记
 static NSMutableDictionary *snapshot; // 显示器编号 -> 开启前的模式（CGDisplayModeRef），查不到用户配置时用
 // 预览模式：只看界面，不碰显示器。开关只改这两个状态
 static BOOL preview, previewOn;
@@ -54,13 +53,10 @@ static BOOL displayOnline(CGDirectDisplayID d) {
 
 static void setPending(BOOL on) {
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-    if (on == [ud boolForKey:PENDING_KEY] && !(!on && [ud objectForKey:LEGACY_KEY])) {
+    if (on == [ud boolForKey:PENDING_KEY]) {
         return;
     }
     [ud setBool:on forKey:PENDING_KEY];
-    if (!on) {
-        [ud removeObjectForKey:LEGACY_KEY];
-    }
     [ud synchronize]; // 立刻落盘，随后被强杀也还在
 }
 
@@ -178,7 +174,7 @@ static void restoreDisplays(void) {
 // 启动时调用：上次没正常恢复就先恢复一次。返回是否做了恢复
 BOOL displayRecoverFromCrash(void) {
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-    if (preview || (![ud boolForKey:PENDING_KEY] && ![ud objectForKey:LEGACY_KEY])) {
+    if (preview || ![ud boolForKey:PENDING_KEY]) {
         return NO;
     }
     restoreDisplays();

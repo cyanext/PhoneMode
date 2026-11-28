@@ -46,16 +46,6 @@ const Model kModels[]={
 // clang-format on
 const int kModelCount = (int)(sizeof kModels / sizeof kModels[0]);
 
-// 旧版本存下的型号名，读设置和预设时换成现在的名字
-static NSString *currentName(NSString *n) {
-    NSDictionary *old = @{
-        @"Pura X View" : @"HUAWEI Pura X View",
-        @"约 6.7 英寸" : @"6.7 英寸（20:9）",
-        @"约 6.3 英寸" : @"6.3 英寸（20:9）",
-    };
-    return old[n] ?: n;
-}
-
 BOOL modelIsDesktop(int m) {
     if (m < 0 || m >= NMODEL) {
         return NO;
@@ -85,7 +75,6 @@ int portraitH(int m, int w) {
 }
 
 int modelIndexByName(NSString *n) {
-    n = currentName(n);
     for (int i = 0; i < NMODEL; i++) {
         if ([n isEqualToString:@(kModels[i].name)]) {
             return i;
