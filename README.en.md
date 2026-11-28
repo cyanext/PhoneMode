@@ -35,7 +35,7 @@ PhoneMode creates a virtual display as the main screen, sized for the device you
 
 Download `PhoneMode-<version>.dmg` from [Releases](https://github.com/cyanext/PhoneMode/releases), open it and drag 远程模式 (PhoneMode) into Applications. The first time you open it, macOS says it can't verify the developer. Go to System Settings › Privacy & Security and click "Open Anyway" at the bottom.
 
-Requires macOS 12 or later, on Apple silicon or Intel. The interface follows your system language: Chinese or English. When a new version is out, PhoneMode tells you, and clicking "Update" downloads and installs it. If the remote screen is on, it waits until it's off.
+Requires macOS 12 or later, on Apple silicon or Intel. The interface follows your system language: Chinese or English. When a new version is out, PhoneMode tells you, and clicking "Update" downloads and installs it. If the remote screen is on, it asks whether to update now (restoring your resolution first and reopening afterward) or wait until the remote screen is off.
 
 ## What it changes on your Mac
 

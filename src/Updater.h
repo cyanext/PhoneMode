@@ -7,7 +7,7 @@
 + (instancetype)shared;
 // repo 形如 @"cyanext/PicBox"。不是从 .app 里运行的（比如开发时直接跑二进制）不检查
 - (void)startWithRepo:(NSString *)repo;
-// 现在能不能装：返回 NO 时先下载好等着，程序自己在合适的时候调 installPendingIfReady
+// 现在能不能装：返回 NO 时先下载好，问用户要不要现在装（现在装会先退出本程序）；选稍后就等着，程序自己在合适的时候调 installPendingIfReady
 @property(copy) BOOL (^canInstallNow)(void);
 // 手动检查：没有新版、检查失败也弹提示
 - (void)checkNow;

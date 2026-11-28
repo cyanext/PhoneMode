@@ -51,7 +51,8 @@
 "本程序" = "This app";
 "好" = "OK";
 "新版本已经下载好" = "The update is ready";
-"等远程画面关闭后会自动安装。" = "It will be installed when the remote screen is turned off.";
+"远程画面正开着。现在更新会先关闭远程画面、恢复原分辨率，装好后自动重新打开；也可以等远程画面关闭后自动安装。" = "The remote screen is on. Updating now turns it off and restores your resolution first, then reopens PhoneMode when done. You can also let it install automatically after the remote screen turns off.";
+"现在更新" = "Update Now";
 "检查更新失败" = "Couldn't check for updates";
 "连不上 GitHub，稍后再试。" = "Can't reach GitHub. Try again later.";
 "已经是最新版本" = "You're up to date";
@@ -64,5 +65,4 @@
 "跳过这个版本" = "Skip This Version";
 "更新失败" = "Update failed";
 "安装包下载或解压没成功，稍后再试。" = "Couldn't download or unzip the update. Try again later.";
-"远程画面正开着，关闭后会自动安装。" = "The remote screen is on. The update will be installed when it's turned off.";
 

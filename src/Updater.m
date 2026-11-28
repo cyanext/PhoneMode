@@ -123,7 +123,7 @@ static void alert(NSString *title, NSString *text) {
     }
     if (_pendingApp) {
         if (manual) {
-            alert(L(@"新版本已经下载好"), L(@"等远程画面关闭后会自动安装。"));
+            [self askInstallWhileBusy];
         }
         return;
     }
@@ -231,7 +231,7 @@ static void alert(NSString *title, NSString *text) {
                   }
                   self->_pendingApp = app;
                   if (self.canInstallNow && !self.canInstallNow()) {
-                      alert(L(@"新版本已经下载好"), L(@"远程画面正开着，关闭后会自动安装。"));
+                      [self askInstallWhileBusy];
                       return;
                   }
                   [self installPendingIfReady];
@@ -239,9 +239,29 @@ static void alert(NSString *title, NSString *text) {
           }] resume];
 }
 
-// 退出本程序，等它退干净后用一段脚本换程序包：旧的先挪开，新的拷进去，失败就换回旧的；最后重新打开
+// 现在不方便装（远程画面开着）：问要不要马上装。马上装会先退出本程序，退出时照常关掉远程画面、恢复分辨率；
+// 选稍后就等关闭后自动装
+- (void)askInstallWhileBusy {
+    [self show:L(@"新版本已经下载好")
+          text:L(@"远程画面正开着。现在更新会先关闭远程画面、恢复原分辨率，装好后自动重新打开；也可以等远程画面关闭后自动安装。")
+       buttons:@[ L(@"现在更新"), L(@"稍后") ]
+          done:^(NSInteger i) {
+              if (i == 0) {
+                  [self install];
+              }
+          }];
+}
+
 - (void)installPendingIfReady {
     if (!_pendingApp || (self.canInstallNow && !self.canInstallNow())) {
+        return;
+    }
+    [self install];
+}
+
+// 退出本程序，等它退干净后用一段脚本换程序包：旧的先挪开，新的拷进去，失败就换回旧的；最后重新打开
+- (void)install {
+    if (!_pendingApp) {
         return;
     }
     NSString *dest = NSBundle.mainBundle.bundlePath;

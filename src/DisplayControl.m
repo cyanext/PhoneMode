@@ -402,6 +402,8 @@ static void fadeInAfter(double delay) {
     [[NSRunLoop mainRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
 }
 
+static void afterOnline(CGDirectDisplayID vid, unsigned g, CFAbsoluteTime t0);
+
 BOOL displayOn(int w, int h, SizeRange r) {
     if (preview) {
         previewOn = YES;
@@ -466,19 +468,29 @@ BOOL displayOn(int w, int h, SizeRange r) {
     createdAt = CFAbsoluteTimeGetCurrent();
     unsigned g = ++gen;
     CGDirectDisplayID vid = vd.displayID;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 600 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-        if (!vd || g != gen || vd.displayID != vid) {
-            fadeInAfter(0);
-            return;
-        }
-        applyTopology(vid);
-        mirrored = YES;
-        fadeInAfter(0.4);
-        if (onDisplayEvent) {
-            onDisplayEvent(NO);
-        }
-    });
+    afterOnline(vid, g, CFAbsoluteTimeGetCurrent());
     return YES;
+}
+
+// 虚拟屏一上线就切到设定的档位、设镜像。系统上线时先用它自己挑的档位（常是 1 倍的大尺寸），
+// 这段时间远程软件推出去的画面比例不对，手机上外围会闪；所以每 30 毫秒看一次，上线了马上切，最多等 1.5 秒
+static void afterOnline(CGDirectDisplayID vid, unsigned g, CFAbsoluteTime t0) {
+    if (!vd || g != gen || vd.displayID != vid) {
+        fadeInAfter(0);
+        return;
+    }
+    if (!displayOnline(vid) && CFAbsoluteTimeGetCurrent() - t0 < 1.5) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            afterOnline(vid, g, t0);
+        });
+        return;
+    }
+    applyTopology(vid);
+    mirrored = YES;
+    fadeInAfter(0.4);
+    if (onDisplayEvent) {
+        onDisplayEvent(NO);
+    }
 }
 
 // 把虚拟屏切到设定的那档。档位里没有返回 NO
