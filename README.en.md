@@ -13,7 +13,7 @@ Control a computer from your phone and the wide landscape screen shrinks into a 
 PhoneMode creates a virtual display as the main screen, sized for the device you're controlling from:
 
 - **Sized for your device**: pick your phone by brand and model. By default the screen fills everything below the status bar; switch to Half when you need to type, and it fits exactly between the status bar and the keyboard. For a computer, pick a 13-inch laptop or a 27-inch monitor, and the screen fills it with no black bars
-- **Follows UU Remote**: turns on when NetEase UU Remote connects, and turns off about 6 seconds after it disconnects, restoring your original resolution
+- **Follows UU Remote**: turns on when NetEase UU Remote connects, and turns off about 2 seconds after it disconnects, restoring your original resolution
 - **Fine-tune on the fly**: drag Display Size to scale everything, change Screen Height on its own, or set how fast swiping on your phone scrolls with Scroll Speed
 - **Presets**: save a size as a preset and switch to it with one click. Switching between phone and computer doesn't drop the remote session
 

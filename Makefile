@@ -87,9 +87,19 @@ install: app
 	cp -R "$(APP)" "$(INSTALLED)"
 	open "$(INSTALLED)"
 
-# 自测：真实开一次虚拟屏，约 14 秒，期间显示器会切换几次
+# 自测：真实开一次虚拟屏，约 20 秒，期间显示器会切换几次。
+# 装好的远程模式开着时先让它正常退出（它会恢复显示器），测完再打开；设置用单独的一份（裸程序的设置域是 remotemode）
 selftest: $(BIN)
-	$(BIN) --selftest
+	@running=0; pgrep -f "/Applications/$(APP_NAME).app/Contents/MacOS/$(EXECUTABLE)$$" >/dev/null && running=1; \
+	if [ $$running = 1 ]; then \
+	    pkill -TERM -f "/Applications/$(APP_NAME).app/Contents/MacOS/$(EXECUTABLE)$$"; \
+	    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do \
+	        pgrep -f "/Applications/$(APP_NAME).app/Contents/MacOS/$(EXECUTABLE)$$" >/dev/null || break; sleep 0.5; \
+	    done; \
+	fi; \
+	$(BIN) --selftest; status=$$?; \
+	if [ $$running = 1 ]; then open "$(INSTALLED)"; fi; \
+	exit $$status
 
 format:
 	xcrun clang-format -i src/*.m src/*.h

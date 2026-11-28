@@ -26,6 +26,7 @@
 @property(strong) NSSegmentedControl *fullSeg;
 @property(strong) NSTextField *stateLabel, *sizeLabel, *heightLabel;
 @property(strong) NSPopUpButton *modelBtn, *scrollBtn;
+@property CGFloat scrollRowY;
 @property(strong) NSSlider *slider;
 @property(strong) NSSegmentedControl *heightSeg;
 @property(strong) id<NSObject> activity;
@@ -307,21 +308,13 @@ static void placeRight(NSView *v, CGFloat y, NSView *c, CGFloat right) {
     // 滚动速度：只调 UU 远程发来的滚动，100% 是原速。装了 Mos 这类平滑滚动工具的会被放大，要往低调；没装的嫌慢可以调快
     y += ROW_H;
     rowTitle(v, y, @"scroll", NO, L(@"滚动速度"));
-    self.scrollBtn = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 90, 24) pullsDown:NO];
+    // 和「设备」一样的下拉样式：标题是当前档位，点开列出各档
+    self.scrollBtn = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 120, 24) pullsDown:YES];
     self.scrollBtn.bordered = NO;
-    for (NSNumber *pct in @[ @200, @150, @100, @70, @50, @35, @25, @18, @12 ]) {
-        NSString *t = [NSString stringWithFormat:@"%@%%", pct];
-        [self.scrollBtn addItemWithTitle:pct.integerValue == 100 ? [NSString stringWithFormat:@"%@ %@", t, L(@"原速")] : t];
-        self.scrollBtn.lastItem.tag = pct.integerValue;
-    }
-    [self.scrollBtn sizeToFit];
-    self.scrollBtn.target = self;
-    self.scrollBtn.action = @selector(scrollPicked:);
+    self.scrollBtn.alignment = NSTextAlignmentRight;
     self.scrollBtn.toolTip = L(@"调整手机上滑动的滚动速度，只影响 UU 远程，不影响本机鼠标和触控板。第一次调整要在系统设置里允许辅助功能");
     placeRight(v, y, self.scrollBtn, -4);
-    if (![self.scrollBtn selectItemWithTag:[self scrollPct]]) {
-        [self.scrollBtn selectItemWithTag:100];
-    }
+    self.scrollRowY = y;
 
     y += ROW_H + 6;
     separator(v, y);
@@ -462,6 +455,7 @@ static ClickRow *footRow(NSView *v, CGFloat y, NSString *sym, CGFloat symSize, N
     self.slider.doubleValue = _w;
     self.heightLabel.stringValue = [NSString stringWithFormat:@"%d", _h];
     self.fullSeg.selectedSegment = _full ? 0 : 1;
+    [self buildScrollMenu];
     [self layoutPanel];
 
     NSInteger match = [self matchingPreset];
@@ -492,9 +486,33 @@ static ClickRow *footRow(NSView *v, CGFloat y, NSString *sym, CGFloat symSize, N
     return p > 0 && p <= 200 ? p : 100;
 }
 
-- (void)scrollPicked:(NSPopUpButton *)b {
-    [self.ud setInteger:b.selectedTag forKey:@"scrollPct"];
-    if (!scrollSpeedSet(b.selectedTag / 100.0)) {
+static NSString *scrollTitle(NSInteger pct) {
+    NSString *t = [NSString stringWithFormat:@"%ld%%", (long)pct];
+    return pct == 100 ? [NSString stringWithFormat:@"%@ %@", t, L(@"原速")] : t;
+}
+
+// 滚动速度的下拉菜单：第一项是按钮标题（当前档位），后面各档，当前档打勾。按钮宽度跟着标题变，右边对齐
+- (void)buildScrollMenu {
+    NSInteger cur = [self scrollPct];
+    NSPopUpButton *b = self.scrollBtn;
+    [b removeAllItems];
+    [b addItemWithTitle:scrollTitle(cur)];
+    for (NSNumber *pct in @[ @200, @150, @100, @70, @50, @35, @25, @18, @12 ]) {
+        NSMenuItem *it = [b.menu addItemWithTitle:scrollTitle(pct.integerValue) action:@selector(scrollPicked:) keyEquivalent:@""];
+        it.target = self;
+        it.tag = pct.integerValue;
+        it.state = pct.integerValue == cur ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    [b sizeToFit];
+    NSRect f = b.frame;
+    b.frame = NSMakeRect(PANEL_W - PAD + 4 - f.size.width, self.scrollRowY + floor((ROW_H - f.size.height) / 2), f.size.width,
+                         f.size.height);
+}
+
+- (void)scrollPicked:(NSMenuItem *)it {
+    [self.ud setInteger:it.tag forKey:@"scrollPct"];
+    [self buildScrollMenu];
+    if (!scrollSpeedSet(it.tag / 100.0)) {
         // 还没授权：收起面板，让系统的授权提示露出来。授权后自动生效
         [self.popover performClose:nil];
     }
