@@ -74,14 +74,12 @@ int baseW(int m, BOOL full) {
     if (!full || modelIsDesktop(m)) {
         return kModels[m].w;
     }
-    return (int)lround(kModels[m].w * FULL_SCALE / STEP) * STEP;
+    return roundStep(kModels[m].w * FULL_SCALE);
 }
 
 int portraitH(int m, int w) {
     const Model *d = &kModels[m];
-    double r = modelIsDesktop(m) ? (double)d->h / d->w : (d->hmm - d->top - d->bottom - FULL_EXTRA_MM) / d->wmm;
-    SizeRange sr = sizeRange(m);
-    return MAX(sr.hmin, MIN(sr.hmax, (int)lround(w * r / STEP) * STEP));
+    return clampH(sizeRange(m), roundStep(w * (d->hmm - d->top - d->bottom - FULL_EXTRA_MM) / d->wmm));
 }
 
 int modelIndexByName(NSString *n) {

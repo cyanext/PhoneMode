@@ -29,6 +29,20 @@ typedef struct {
     int wmin, wmax, hmin, hmax;
 } SizeRange;
 
+static inline int clampInt(int v, int lo, int hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+}
+static inline int clampW(SizeRange r, int w) {
+    return clampInt(w, r.wmin, r.wmax);
+}
+static inline int clampH(SizeRange r, int h) {
+    return clampInt(h, r.hmin, r.hmax);
+}
+// 四舍五入到 STEP 的整数倍
+static inline int roundStep(double v) {
+    return (int)lround(v / STEP) * STEP;
+}
+
 // 电脑模式：用 MacBook 或外接显示器远程控制，画面按那块屏的比例来
 BOOL modelIsDesktop(int m);
 // 这个设备能调到的宽高范围；m 小于 0 时返回总范围
@@ -39,7 +53,7 @@ SizeRange sizeRange(int m);
 #define FULL_EXTRA_MM 2.1
 // 推荐宽度，显示大小的 100%：电脑和手机半屏取表里的 w，手机全屏再乘 FULL_SCALE
 int baseW(int m, BOOL full);
-// 竖屏：宽度为 w 时，画面占满状态栏以下、手势条以上整块屏幕的高度（不给输入法留位置）。电脑返回推荐高度按 w 等比
+// 手机全屏：宽度为 w 时，画面占满状态栏以下、手势条以上整块屏幕的高度（不给输入法留位置）
 int portraitH(int m, int w);
 
 // 按名称找型号，找不到返回 -1

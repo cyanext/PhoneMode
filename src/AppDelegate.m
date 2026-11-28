@@ -59,8 +59,14 @@
     return _h;
 }
 
+// 预览模式（截图、改界面时用）读写一份单独的设置，不改正式版的；命令行传的设置照样生效
 - (NSUserDefaults *)ud {
-    return [NSUserDefaults standardUserDefaults];
+    static NSUserDefaults *u;
+    if (!u) {
+        u = displayIsPreview() ? [[NSUserDefaults alloc] initWithSuiteName:@"local.remotemode.preview"]
+                               : NSUserDefaults.standardUserDefaults;
+    }
+    return u;
 }
 
 // 读预设时顺手清洗：设置文件被外部改坏（不是字典、缺名称、尺寸不是数字）的条目直接丢掉，尺寸夹到允许范围
@@ -82,8 +88,8 @@
         [out addObject:@{
             @"name" : name,
             @"model" : model,
-            @"w" : @(MAX(r.wmin, MIN(r.wmax, [w intValue]))),
-            @"h" : @(MAX(r.hmin, MIN(r.hmax, [h intValue])))
+            @"w" : @(clampW(r, [w intValue])),
+            @"h" : @(clampH(r, [h intValue]))
         }];
     }
     return out;
@@ -110,14 +116,13 @@
             double r = (double)_h / _w, half = (double)kModels[_model].h / kModels[_model].w;
             double full = (double)portraitH(_model, baseW(_model, YES)) / baseW(_model, YES);
             if (fabs(r - half) < fabs(r - full)) {
-                _w = (int)lround(_w * (double)baseW(_model, YES) / kModels[_model].w / STEP) * STEP;
+                _w = roundStep(_w * (double)baseW(_model, YES) / kModels[_model].w);
                 _h = [self defaultH:_model w:_w];
             }
         }
     }
-    SizeRange r = sizeRange(_model);
-    _w = MAX(r.wmin, MIN(r.wmax, _w));
-    _h = MAX(r.hmin, MIN(r.hmax, _h));
+    _w = clampW(sizeRange(_model), _w);
+    _h = clampH(sizeRange(_model), _h);
     _ratio = (double)_h / _w;
 }
 
@@ -126,7 +131,7 @@
     if (_full && !modelIsDesktop(m)) {
         return portraitH(m, w);
     }
-    return (int)lround((double)w * kModels[m].h / kModels[m].w / STEP) * STEP;
+    return roundStep((double)w * kModels[m].h / kModels[m].w);
 }
 
 - (void)save {
@@ -334,6 +339,24 @@ static void placeRight(NSView *v, CGFloat y, NSView *c, CGFloat right) {
     [self buildPresets];
 }
 
+// 面板最下面的一行（高 36）：左边小图标和标题，右边灰字
+static ClickRow *footRow(NSView *v, CGFloat y, NSString *sym, CGFloat symSize, NSString *title, NSString *detail) {
+    ClickRow *row = [[ClickRow alloc] initWithFrame:NSMakeRect(0, y, PANEL_W, 36)];
+    NSImageView *iv = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:sym accessibilityDescription:nil]];
+    iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:symSize weight:NSFontWeightRegular];
+    iv.contentTintColor = NSColor.labelColor;
+    iv.frame = NSMakeRect(PAD, floor((36 - 18) / 2), 18, 18);
+    [row addSubview:iv];
+    NSTextField *t = label(title, 13, NSFontWeightRegular, NSColor.labelColor);
+    [t setFrameOrigin:NSMakePoint(PAD + 26, floor((36 - t.frame.size.height) / 2))];
+    [row addSubview:t];
+    NSTextField *d = label(detail, 13, NSFontWeightRegular, NSColor.secondaryLabelColor);
+    [d setFrameOrigin:NSMakePoint(PANEL_W - PAD - d.frame.size.width, floor((36 - d.frame.size.height) / 2))];
+    [row addSubview:d];
+    [v addSubview:row];
+    return row;
+}
+
 // 重排预设区，面板高度跟着变。预设增删、覆盖时调；改名只改那一行，不重排
 - (void)buildPresets {
     FlipView *b = self.presetBox;
@@ -384,47 +407,18 @@ static void placeRight(NSView *v, CGFloat y, NSView *c, CGFloat right) {
     y += ROW_H + 2;
     separator(b, y);
     // 检查更新：右边写当前版本
-    ClickRow *upd = [[ClickRow alloc] initWithFrame:NSMakeRect(0, y + 2, PANEL_W, 36)];
-    NSImageView *ui = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"arrow.triangle.2.circlepath"
-                                                                accessibilityDescription:nil]];
-    ui.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightRegular];
-    ui.contentTintColor = NSColor.labelColor;
-    ui.frame = NSMakeRect(PAD, floor((36 - 18) / 2), 18, 18);
-    [upd addSubview:ui];
-    NSTextField *ul = label(L(@"检查更新"), 13, NSFontWeightRegular, NSColor.labelColor);
-    [ul setFrameOrigin:NSMakePoint(PAD + 26, floor((36 - ul.frame.size.height) / 2))];
-    [upd addSubview:ul];
     NSString *ver = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"";
-    NSTextField *uv = label([@"v" stringByAppendingString:ver], 13, NSFontWeightRegular, NSColor.secondaryLabelColor);
-    [uv setFrameOrigin:NSMakePoint(PANEL_W - PAD - uv.frame.size.width, floor((36 - uv.frame.size.height) / 2))];
-    [upd addSubview:uv];
-    upd.onClick = ^{
+    self.updateRow = footRow(b, y + 2, @"arrow.triangle.2.circlepath", 12, L(@"检查更新"), [@"v" stringByAppendingString:ver]);
+    self.updateRow.onClick = ^{
         [me.popover performClose:nil];
         [[Updater shared] checkNow];
     };
-    [b addSubview:upd];
-    self.updateRow = upd;
     y += 36;
-
     // 退出：和菜单里的退出一样，左边方框叉图标，右边写快捷键 ⌘Q
-    ClickRow *quit = [[ClickRow alloc] initWithFrame:NSMakeRect(0, y + 2, PANEL_W, 36)];
-    NSImageView *qi = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"xmark.square"
-                                                                accessibilityDescription:nil]];
-    qi.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightRegular];
-    qi.contentTintColor = NSColor.labelColor;
-    qi.frame = NSMakeRect(PAD, floor((36 - 18) / 2), 18, 18);
-    [quit addSubview:qi];
-    NSTextField *q = label(L(@"退出"), 13, NSFontWeightRegular, NSColor.labelColor);
-    [q setFrameOrigin:NSMakePoint(PAD + 26, floor((36 - q.frame.size.height) / 2))];
-    [quit addSubview:q];
-    NSTextField *k = label(@"⌘Q", 13, NSFontWeightRegular, NSColor.secondaryLabelColor);
-    [k setFrameOrigin:NSMakePoint(PANEL_W - PAD - k.frame.size.width, floor((36 - k.frame.size.height) / 2))];
-    [quit addSubview:k];
-    quit.onClick = ^{
+    self.quitRow = footRow(b, y + 2, @"xmark.square", 13, L(@"退出"), @"⌘Q");
+    self.quitRow.onClick = ^{
         [NSApp terminate:nil];
     };
-    [b addSubview:quit];
-    self.quitRow = quit;
     y += 42;
 
     b.frame = NSMakeRect(0, b.frame.origin.y, PANEL_W, y);
@@ -581,9 +575,8 @@ static void placeRight(NSView *v, CGFloat y, NSView *c, CGFloat right) {
 
 // 只改数值和界面，不碰虚拟屏（拖滑块的过程中用）
 - (void)showW:(int)w h:(int)h {
-    SizeRange r = sizeRange(_model);
-    _w = MAX(r.wmin, MIN(r.wmax, w));
-    _h = MAX(r.hmin, MIN(r.hmax, h));
+    _w = clampW(sizeRange(_model), w);
+    _h = clampH(sizeRange(_model), h);
     [self refresh];
 }
 
@@ -610,13 +603,13 @@ static CFAbsoluteTime lastApply;
 - (void)useModel:(int)m w:(int)w h:(int)h {
     _model = m;
     SizeRange r = sizeRange(m);
-    _ratio = (double)MAX(r.hmin, MIN(r.hmax, h)) / MAX(r.wmin, MIN(r.wmax, w));
+    _ratio = (double)clampH(r, h) / clampW(r, w);
     [self setW:w h:h];
 }
 
 // 显示大小：宽度按 10 取整，高度按比例算。拖动中只更新数字，松手才应用
 - (void)slid:(NSSlider *)s {
-    int w = (int)lround(s.doubleValue / STEP) * STEP;
+    int w = roundStep(s.doubleValue);
     double lo, hi;
     [self sliderRange:&lo hi:&hi];
     w = (int)MAX(lo, MIN(hi, w));
@@ -633,8 +626,7 @@ static CFAbsoluteTime lastApply;
 // 画面高度：点 − 或 + 每次 ±10，宽度不动
 - (void)stepped:(NSSegmentedControl *)s {
     int d = s.selectedSegment == 0 ? -1 : 1;
-    SizeRange r = sizeRange(_model);
-    int h = MAX(r.hmin, MIN(r.hmax, _h + d * STEP));
+    int h = clampH(sizeRange(_model), _h + d * STEP);
     _ratio = (double)h / _w;
     [self setW:_w h:h];
 }
@@ -652,7 +644,7 @@ static CFAbsoluteTime lastApply;
     double pct = (double)_w / baseW(_model, _full);
     _full = s.selectedSegment == 0;
     [self.ud setBool:_full forKey:@"full"];
-    int w = (int)lround(baseW(_model, _full) * pct / STEP) * STEP;
+    int w = roundStep(baseW(_model, _full) * pct);
     [self useModel:_model w:w h:[self defaultH:_model w:w]];
 }
 
@@ -682,16 +674,28 @@ static CFAbsoluteTime lastApply;
     [self.presetRows.lastObject beginRename];
 }
 
-// 改名：只存设置，那一行已经自己显示新名字
-- (void)savePreset:(NSInteger)i name:(NSString *)name {
+// 改第 i 条预设：change 返回 NO 表示不用存。rebuild：要不要重排预设区（改名时那一行已经自己显示新名字，不重排）
+- (void)editPreset:(NSInteger)i rebuild:(BOOL)rebuild change:(BOOL (^)(NSMutableArray *ps))change {
     NSMutableArray *ps = [self.presets mutableCopy];
-    if (i >= (NSInteger)ps.count) {
+    if (i < 0 || i >= (NSInteger)ps.count || !change(ps)) {
         return;
     }
-    NSMutableDictionary *d = [ps[i] mutableCopy];
-    d[@"name"] = name;
-    ps[i] = d;
-    [self.ud setObject:ps forKey:@"presets"];
+    if (rebuild) {
+        [self setPresets:ps];
+    } else {
+        [self.ud setObject:ps forKey:@"presets"];
+    }
+}
+
+- (void)savePreset:(NSInteger)i name:(NSString *)name {
+    [self editPreset:i
+             rebuild:NO
+              change:^BOOL(NSMutableArray *ps) {
+                  NSMutableDictionary *d = [ps[i] mutableCopy];
+                  d[@"name"] = name;
+                  ps[i] = d;
+                  return YES;
+              }];
 }
 
 - (void)renamePreset:(NSMenuItem *)it {
@@ -713,25 +717,25 @@ static CFAbsoluteTime lastApply;
 }
 
 - (void)overwritePreset:(NSMenuItem *)it {
-    NSMutableArray *ps = [self.presets mutableCopy];
-    if (it.tag >= (NSInteger)ps.count) {
-        return;
-    }
-    NSMutableDictionary *d = [ps[it.tag] mutableCopy];
-    d[@"model"] = @(kModels[_model].name);
-    d[@"w"] = @(_w);
-    d[@"h"] = @(_h);
-    ps[it.tag] = d;
-    [self setPresets:ps];
+    [self editPreset:it.tag
+             rebuild:YES
+              change:^BOOL(NSMutableArray *ps) {
+                  NSMutableDictionary *d = [ps[it.tag] mutableCopy];
+                  d[@"model"] = @(kModels[self->_model].name);
+                  d[@"w"] = @(self->_w);
+                  d[@"h"] = @(self->_h);
+                  ps[it.tag] = d;
+                  return YES;
+              }];
 }
 
 - (void)deletePreset:(NSMenuItem *)it {
-    NSMutableArray *ps = [self.presets mutableCopy];
-    if (it.tag >= (NSInteger)ps.count) {
-        return;
-    }
-    [ps removeObjectAtIndex:it.tag];
-    [self setPresets:ps];
+    [self editPreset:it.tag
+             rebuild:YES
+              change:^BOOL(NSMutableArray *ps) {
+                  [ps removeObjectAtIndex:it.tag];
+                  return YES;
+              }];
 }
 
 #pragma mark 开关
