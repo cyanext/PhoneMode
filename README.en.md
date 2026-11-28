@@ -14,6 +14,7 @@ PhoneMode creates a virtual display as the main screen, sized for the device you
 
 - **Sized for your device**: pick your phone by brand and model, and the screen fills everything below the status bar. For a computer, pick a 13-inch laptop or a 27-inch monitor, and the screen fills it with no black bars
 - **Follows UU Remote**: turns on when NetEase UU Remote connects. After it disconnects, the remote screen stays so the next connection needs no switching; your original resolution comes back as soon as someone uses the mouse, keyboard or unlocks the Mac locally
+- **Works alongside your tools**: no conflicts with Crisp, BetterDisplay or other virtual display tools, since PhoneMode quits them while it's on and reopens them afterward. With Mos or another smooth-scrolling tool, Scroll Speed still works and your own mouse keeps its smoothing
 - **Fine-tune on the fly**: drag Display Size to scale everything, change Screen Height on its own, or set how fast swiping on your phone scrolls with Scroll Speed
 - **Presets**: save a size as a preset and switch to it with one click. Switching between phone and computer doesn't drop the remote session
 
@@ -40,7 +41,6 @@ Requires macOS 12 or later, on Apple silicon or Intel. The interface follows you
 ## What it changes on your Mac
 
 - The resolution change is temporary. When PhoneMode turns off or quits, your displays go back to normal, and the resolution you chose in System Settings is never changed
-- If Crisp, BetterDisplay or a similar virtual display tool is running, PhoneMode quits it before turning on and reopens it afterward
 - When Scroll Speed isn't 100%, PhoneMode needs Accessibility permission. It only adjusts scrolling sent by UU Remote; your own mouse and trackpad aren't affected
 - The only network access is a daily check for new versions on GitHub: a single request with no information about your Mac
 
