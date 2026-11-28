@@ -7,7 +7,7 @@
 
 使用
 1. 打开后菜单栏出现一个折线图标，点一下弹出面板。
-2. 在「设备」里选手机型号；用 MacBook 13 英寸或 27 英寸显示器远程时，在「电脑」里选对应的一项。UU 远程连上时会自动开启远程画面，断开后自动关闭；也可以用顶部开关手动开关。
+2. 在「设备」里选手机型号；用 MacBook 13 英寸或 27 英寸显示器远程时，在「电脑」里选对应的一项。UU 远程连上时会自动开启远程画面，断开后先保留，本机有人操作时再关闭；也可以用顶部开关手动开关。
 3. 字太大或太小，拖「显示大小」；画面底部被挡住，用「画面高度」的 − 调矮。
 4. 手机上滑动太快或太慢，调「滚动速度」：点数字直接输入，或点 − + 每次调 5%，100% 是 UU 原速；装了 Mos 这类平滑滚动工具时往 25% 上下调。第一次调整要在系统设置里允许辅助功能。
 5. 调好后点「新建预设」。点面板最下面的「退出」，显示器恢复原样。
@@ -25,7 +25,7 @@ Drag 远程模式 (PhoneMode) into Applications. If macOS says it can't verify t
 
 Use
 1. Click the line-chart icon in the menu bar to open the panel.
-2. Under "Device", pick your phone model. If you control from a 13-inch MacBook or a 27-inch display, pick it under "Computer". The remote screen turns on when UU Remote connects and off when it disconnects; you can also use the switch at the top.
+2. Under "Device", pick your phone model. If you control from a 13-inch MacBook or a 27-inch display, pick it under "Computer". The remote screen turns on when UU Remote connects, stays after it disconnects, and turns off once someone uses the Mac locally; you can also use the switch at the top.
 3. If the text is too big or too small, drag "Display Size". If something covers the bottom, click − next to "Screen Height".
 4. If swiping on your phone scrolls too fast or too slow, adjust "Scroll Speed": type a value or click − or + to change it by 5%. 100% is UU's own speed; with smooth-scrolling tools like Mos, try around 25%. The first time, allow Accessibility in System Settings.
 5. When it looks right, click "New Preset". Click "Quit" at the bottom of the panel to restore your displays.

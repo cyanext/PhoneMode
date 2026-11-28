@@ -13,7 +13,7 @@ Control a computer from your phone and the wide landscape screen shrinks into a 
 PhoneMode creates a virtual display as the main screen, sized for the device you're controlling from:
 
 - **Sized for your device**: pick your phone by brand and model, and the screen fills everything below the status bar. For a computer, pick a 13-inch laptop or a 27-inch monitor, and the screen fills it with no black bars
-- **Follows UU Remote**: turns on when NetEase UU Remote connects, and turns off about 2 seconds after it disconnects, restoring your original resolution
+- **Follows UU Remote**: turns on when NetEase UU Remote connects. After it disconnects, the remote screen stays so the next connection needs no switching; your original resolution comes back as soon as someone uses the mouse, keyboard or unlocks the Mac locally
 - **Fine-tune on the fly**: drag Display Size to scale everything, change Screen Height on its own, or set how fast swiping on your phone scrolls with Scroll Speed
 - **Presets**: save a size as a preset and switch to it with one click. Switching between phone and computer doesn't drop the remote session
 

@@ -31,6 +31,7 @@
 @property(strong) NSSegmentedControl *heightSeg;
 @property(strong) id<NSObject> activity;
 @property(strong) id outsideClick; // 面板打开期间监听别的程序里的鼠标按下，用来收起面板
+@property(strong) id localWatch, localWatchIn; // UU 断开后等本机有人操作，见 waitForLocalUse
 @property(strong) NSArray<PresetRow *> *presetRows;
 @property(strong) ClickRow *addRow, *quitRow, *updateRow;
 @end
@@ -40,7 +41,7 @@
     // 宽高比（高 ÷ 宽）。拖显示大小时保持不变；选机型、选预设、调画面高度时重算
     double _ratio;
     BOOL _terminating;
-    CFAbsoluteTime _rebuildT0;
+    CFAbsoluteTime _rebuildT0, _localWatchFrom;
 }
 
 #define PANEL_W 320
@@ -786,6 +787,7 @@ static CFAbsoluteTime lastApply;
 }
 
 - (void)powerClicked:(NSSwitch *)s {
+    [self stopWaitingForLocalUse];
     [self setRemoteOn:s.state == NSControlStateValueOn];
 }
 
@@ -793,14 +795,86 @@ static CFAbsoluteTime lastApply;
     [self.ud setBool:s.state == NSControlStateValueOn forKey:@"followUU"];
 }
 
-// UU 连上、断开的那一刻才动作：连着时手动关掉远程画面，不会被打开回来
+// UU 连上、断开的那一刻才动作：连着时手动关掉远程画面，不会被打开回来。
+// 断开时不马上关：下一次多半还是 UU 连进来，留着远程画面就不用再切一次。等本机有人动鼠标、按键盘才关
 - (void)uuChanged:(BOOL)connected {
     if (self.followUU.state != NSControlStateValueOn || displayIsPreview()) {
         return;
     }
     BOOL on = displayIsOn() || otherAppsQuitting();
-    if (connected != on) {
-        [self setRemoteOn:connected];
+    if (connected) {
+        [self stopWaitingForLocalUse];
+        if (!on) {
+            [self setRemoteOn:YES];
+        }
+    } else if (on) {
+        [self waitForLocalUse];
+    }
+}
+
+// 本机的操作：鼠标、触控板、键盘发出的事件。UU 远程发来的事件来源进程是 UURemoteServer，不算；
+// 屏幕重新配置时系统挪指针产生的移动没有位移，也不算
+static BOOL fromLocalUser(NSEvent *e) {
+    if (e.type == NSEventTypeMouseMoved && e.deltaX == 0 && e.deltaY == 0) {
+        return NO;
+    }
+    pid_t pid = (pid_t)CGEventGetIntegerValueField(e.CGEvent, kCGEventSourceUnixProcessID);
+    NSRunningApplication *a = pid > 0 ? [NSRunningApplication runningApplicationWithProcessIdentifier:pid] : nil;
+    NSString *name = a.executableURL.lastPathComponent ?: @"";
+    return ![name hasPrefix:@"UURemote"];
+}
+
+// 等本机有人操作，有就关掉远程画面、恢复分辨率。按键要有辅助功能权限才收得到，没有时只看鼠标
+- (void)waitForLocalUse {
+    if (self.localWatch) {
+        return;
+    }
+    // 刚断开的一小会儿不算：UU 断开时会把它临时改过的分辨率改回来，屏幕重新配置会带出一些事件
+    _localWatchFrom = CFAbsoluteTimeGetCurrent() + 2;
+    NSEventMask mask = NSEventMaskMouseMoved | NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown |
+                       NSEventMaskScrollWheel | NSEventMaskKeyDown;
+    __weak AppDelegate *me = self;
+    void (^seen)(NSEvent *) = ^(NSEvent *e) {
+        if (fromLocalUser(e)) {
+            [me localUseSeen];
+        }
+    };
+    self.localWatch = [NSEvent addGlobalMonitorForEventsMatchingMask:mask handler:seen];
+    // 锁屏时收不到鼠标键盘事件：本机解锁也算有人来了（UU 远程解锁时它已经连着，不在等待中）
+    [NSDistributedNotificationCenter.defaultCenter addObserver:self
+                                                      selector:@selector(screenUnlocked:)
+                                                          name:@"com.apple.screenIsUnlocked"
+                                                        object:nil];
+    self.localWatchIn = [NSEvent addLocalMonitorForEventsMatchingMask:mask
+                                                              handler:^NSEvent *(NSEvent *e) {
+                                                                  seen(e);
+                                                                  return e;
+                                                              }];
+}
+
+- (void)screenUnlocked:(NSNotification *)n {
+    [self localUseSeen];
+}
+
+- (void)stopWaitingForLocalUse {
+    [NSDistributedNotificationCenter.defaultCenter removeObserver:self name:@"com.apple.screenIsUnlocked" object:nil];
+    if (self.localWatch) {
+        [NSEvent removeMonitor:self.localWatch];
+        self.localWatch = nil;
+    }
+    if (self.localWatchIn) {
+        [NSEvent removeMonitor:self.localWatchIn];
+        self.localWatchIn = nil;
+    }
+}
+
+- (void)localUseSeen {
+    if (!self.localWatch || CFAbsoluteTimeGetCurrent() < _localWatchFrom) {
+        return;
+    }
+    [self stopWaitingForLocalUse];
+    if (displayIsOn() && !displayIsClosing()) {
+        [self setRemoteOn:NO];
     }
 }
 
