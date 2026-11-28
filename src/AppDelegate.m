@@ -21,12 +21,12 @@
 @interface AppDelegate ()
 @property(strong) NSStatusItem *statusItem;
 @property(strong) NSPopover *popover;
-@property(strong) FlipView *root, *presetBox, *phoneRow, *lowerBox;
+@property(strong) FlipView *root, *presetBox;
 @property(strong) NSSwitch *power, *followUU;
-@property(strong) NSSegmentedControl *fullSeg;
 @property(strong) NSTextField *stateLabel, *sizeLabel, *heightLabel;
-@property(strong) NSPopUpButton *modelBtn, *scrollBtn;
-@property CGFloat scrollRowY;
+@property(strong) NSPopUpButton *modelBtn;
+@property(strong) NSTextField *scrollField;
+@property(strong) NSSegmentedControl *scrollSeg;
 @property(strong) NSSlider *slider;
 @property(strong) NSSegmentedControl *heightSeg;
 @property(strong) id<NSObject> activity;
@@ -39,7 +39,7 @@
     int _model, _w, _h, _rebuilds;
     // 宽高比（高 ÷ 宽）。拖显示大小时保持不变；选机型、选预设、调画面高度时重算
     double _ratio;
-    BOOL _terminating, _full; // _full：手机画面全屏（铺满）还是半屏（留出输入法）
+    BOOL _terminating;
     CFAbsoluteTime _rebuildT0;
 }
 
@@ -102,22 +102,23 @@
 }
 
 - (void)load {
-    _full = [self.ud objectForKey:@"full"] ? [self.ud boolForKey:@"full"] : YES;
     _model = modelIndexByName([self.ud stringForKey:@"model"] ?: @"");
     if (_model < 0) {
         _model = DEFAULT_MODEL;
     }
-    _w = (int)[self.ud integerForKey:@"w"] ?: baseW(_model, _full);
+    _w = (int)[self.ud integerForKey:@"w"] ?: baseW(_model);
     _h = (int)[self.ud integerForKey:@"h"] ?: [self defaultH:_model w:_w];
-    // 从 1.5 及以前升级上来：存的是半屏尺寸，没有全屏半屏的设置。按全屏换算一次，显示大小的比例不变。
-    // 1.6、1.6.1 也没在换设备时存这个设置，所以看宽高比更接近哪一种：接近全屏的已经是全屏尺寸，不动
-    if (![self.ud objectForKey:@"full"]) {
-        [self.ud setBool:YES forKey:@"full"];
+    // 1.7 及以前有半屏（给输入法留位置），1.8 起手机只铺满。存的是半屏尺寸的（宽高比更接近表里的半屏比例）换算一次，
+    // 显示大小的比例不变；已经是铺满尺寸的不动。只换一次，之后用户自己调矮的不再改
+    if (![self.ud boolForKey:@"halfRemoved"]) {
+        [self.ud setBool:YES forKey:@"halfRemoved"];
+        [self.ud removeObjectForKey:@"full"];
         if (!modelIsDesktop(_model)) {
             double r = (double)_h / _w, half = (double)kModels[_model].h / kModels[_model].w;
-            double full = (double)portraitH(_model, baseW(_model, YES)) / baseW(_model, YES);
+            double full = (double)portraitH(_model, baseW(_model)) / baseW(_model);
             if (fabs(r - half) < fabs(r - full)) {
-                _w = roundStep(_w * (double)baseW(_model, YES) / kModels[_model].w);
+                // 半屏尺寸的 100% 是表里的 w
+                _w = roundStep(_w * (double)baseW(_model) / kModels[_model].w);
                 _h = [self defaultH:_model w:_w];
             }
         }
@@ -127,9 +128,9 @@
     _ratio = (double)_h / _w;
 }
 
-// 设备宽度为 w 时的推荐高度：手机全屏时铺满整块屏，否则按设备推荐尺寸等比
+// 设备宽度为 w 时的推荐高度：手机铺满整块屏，电脑按推荐尺寸等比
 - (int)defaultH:(int)m w:(int)w {
-    if (_full && !modelIsDesktop(m)) {
+    if (!modelIsDesktop(m)) {
         return portraitH(m, w);
     }
     return roundStep((double)w * kModels[m].h / kModels[m].w);
@@ -252,32 +253,17 @@ static void placeRight(NSView *v, CGFloat y, NSView *c, CGFloat right) {
     self.modelBtn.menu.delegate = self;
     placeRight(r, y, self.modelBtn, -4);
 
-    // 手机画面：全屏铺满，或半屏留出输入法
-    // 这一行和下面的内容各放一个容器：选电脑时藏起这一行，下面整体上移
+    FlipView *v = r;
     y += ROW_H;
-    self.phoneRow = [[FlipView alloc] initWithFrame:NSMakeRect(0, y, PANEL_W, ROW_H)];
-    [r addSubview:self.phoneRow];
-    rowTitle(self.phoneRow, 0, @"rectangle.portrait", NO, L(@"手机画面"));
-    self.fullSeg = [NSSegmentedControl segmentedControlWithLabels:@[ L(@"全屏"), L(@"半屏") ]
-                                                     trackingMode:NSSegmentSwitchTrackingSelectOne
-                                                           target:self
-                                                           action:@selector(fullClicked:)];
-    self.fullSeg.controlSize = NSControlSizeSmall;
-    [self.fullSeg sizeToFit];
-    self.fullSeg.toolTip = L(@"全屏：画面铺满手机屏幕。半屏：下面留出输入法的位置");
-    placeRight(self.phoneRow, 0, self.fullSeg, 0);
-    self.lowerBox = [[FlipView alloc] initWithFrame:NSMakeRect(0, y + ROW_H, PANEL_W, 10)];
-    [r addSubview:self.lowerBox];
-    FlipView *v = self.lowerBox;
 
     // 显示大小：标题行右侧是分辨率和相对机型推荐宽度的比例，下面一整条滑块，两端写方向
-    y = 0;
     rowTitle(v, y, @"textformat.size", NO, L(@"显示大小"));
     self.sizeLabel = numLabel(150);
     placeRight(v, y, self.sizeLabel, 0);
     self.slider = [NSSlider sliderWithValue:WMIN minValue:WMIN maxValue:WMAX target:self action:@selector(slid:)];
     self.slider.frame = NSMakeRect(PAD - 2, y + 40, PANEL_W - PAD * 2 + 4, 24);
-    self.slider.numberOfTickMarks = 7;
+    // 刻度每 10% 一格（推荐宽度的 80%～160%），能看出 100% 在哪
+    self.slider.numberOfTickMarks = (int)lround((SIZE_MAX_PCT - SIZE_MIN_PCT) * 10) + 1;
     [v addSubview:self.slider];
     NSTextField *l = label(L(@"更大文本"), 11, NSFontWeightRegular, NSColor.secondaryLabelColor);
     [l setFrameOrigin:NSMakePoint(PAD, y + 66)];
@@ -300,7 +286,7 @@ static void placeRight(NSView *v, CGFloat y, NSView *c, CGFloat right) {
     [self.heightSeg setWidth:30 forSegment:0];
     [self.heightSeg setWidth:30 forSegment:1];
     [self.heightSeg sizeToFit];
-    self.heightSeg.toolTip = L(@"只改高度。手机上画面底部被输入法挡住、电脑上远程窗口没全屏时调矮");
+    self.heightSeg.toolTip = L(@"只改高度。手机上画面底部被挡住、电脑上远程窗口没全屏时调矮");
     placeRight(v, y, self.heightSeg, -2);
     self.heightLabel = numLabel(60);
     placeRight(v, y, self.heightLabel, self.heightSeg.frame.size.width + 6);
@@ -308,13 +294,35 @@ static void placeRight(NSView *v, CGFloat y, NSView *c, CGFloat right) {
     // 滚动速度：只调 UU 远程发来的滚动，100% 是原速。装了 Mos 这类平滑滚动工具的会被放大，要往低调；没装的嫌慢可以调快
     y += ROW_H;
     rowTitle(v, y, @"scroll", NO, L(@"滚动速度"));
-    // 和「设备」一样的下拉样式：标题是当前档位，点开列出各档
-    self.scrollBtn = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 120, 24) pullsDown:YES];
-    self.scrollBtn.bordered = NO;
-    self.scrollBtn.alignment = NSTextAlignmentRight;
-    self.scrollBtn.toolTip = L(@"调整手机上滑动的滚动速度，只影响 UU 远程，不影响本机鼠标和触控板。第一次调整要在系统设置里允许辅助功能");
-    placeRight(v, y, self.scrollBtn, -4);
-    self.scrollRowY = y;
+    // 和「画面高度」一样：数字加「− | +」。数字可以直接点进去输入，回车确认；− + 按档位走
+    self.scrollSeg = [NSSegmentedControl
+        segmentedControlWithImages:@[
+            [NSImage imageWithSystemSymbolName:@"minus" accessibilityDescription:L(@"调慢")],
+            [NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:L(@"调快")]
+        ]
+                      trackingMode:NSSegmentSwitchTrackingMomentary
+                            target:self
+                            action:@selector(scrollStepped:)];
+    [self.scrollSeg setWidth:30 forSegment:0];
+    [self.scrollSeg setWidth:30 forSegment:1];
+    [self.scrollSeg sizeToFit];
+    placeRight(v, y, self.scrollSeg, -2);
+    NSTextField *pct = label(@"%", 13, NSFontWeightRegular, NSColor.secondaryLabelColor);
+    placeRight(v, y, pct, self.scrollSeg.frame.size.width + 6);
+    self.scrollField = [NSTextField textFieldWithString:@""];
+    self.scrollField.font = [NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightRegular];
+    self.scrollField.textColor = NSColor.secondaryLabelColor;
+    self.scrollField.alignment = NSTextAlignmentRight;
+    self.scrollField.bezeled = NO;
+    self.scrollField.drawsBackground = NO;
+    self.scrollField.focusRingType = NSFocusRingTypeNone;
+    self.scrollField.frame = NSMakeRect(0, 0, 44, 17);
+    self.scrollField.target = self;
+    self.scrollField.action = @selector(scrollTyped:);
+    self.scrollField.delegate = self;
+    placeRight(v, y, self.scrollField, self.scrollSeg.frame.size.width + 6 + pct.frame.size.width - 3);
+    NSString *tip = L(@"调整手机上滑动的滚动速度，100% 是 UU 原速，可以直接输入。只影响 UU 远程，不影响本机鼠标和触控板。第一次调整要在系统设置里允许辅助功能");
+    self.scrollField.toolTip = self.scrollSeg.toolTip = tip;
 
     y += ROW_H + 6;
     separator(v, y);
@@ -415,7 +423,10 @@ static ClickRow *footRow(NSView *v, CGFloat y, NSString *sym, CGFloat symSize, N
     y += 42;
 
     b.frame = NSMakeRect(0, b.frame.origin.y, PANEL_W, y);
-    self.lowerBox.frame = NSMakeRect(0, self.lowerBox.frame.origin.y, PANEL_W, NSMaxY(b.frame));
+    NSRect f = self.root.frame;
+    f.size.height = NSMaxY(b.frame);
+    self.root.frame = f;
+    self.popover.contentSize = f.size;
     [self refresh];
 }
 
@@ -447,16 +458,16 @@ static ClickRow *footRow(NSView *v, CGFloat y, NSString *sym, CGFloat symSize, N
 
     // 比例：相对机型推荐宽度，越大一屏放的内容越多
     self.sizeLabel.stringValue =
-        [NSString stringWithFormat:@"%d × %d · %ld%%", _w, _h, lround(_w * 100.0 / baseW(_model, _full))];
+        [NSString stringWithFormat:@"%d × %d · %ld%%", _w, _h, lround(_w * 100.0 / baseW(_model))];
     double lo, hi;
     [self sliderRange:&lo hi:&hi];
     self.slider.minValue = lo;
     self.slider.maxValue = hi;
     self.slider.doubleValue = _w;
     self.heightLabel.stringValue = [NSString stringWithFormat:@"%d", _h];
-    self.fullSeg.selectedSegment = _full ? 0 : 1;
-    [self buildScrollMenu];
-    [self layoutPanel];
+    if (self.scrollField.currentEditor == nil) {
+        self.scrollField.stringValue = [NSString stringWithFormat:@"%ld", (long)[self scrollPct]];
+    }
 
     NSInteger match = [self matchingPreset];
     for (NSUInteger i = 0; i < self.presetRows.count; i++) {
@@ -465,56 +476,51 @@ static ClickRow *footRow(NSView *v, CGFloat y, NSString *sym, CGFloat symSize, N
     self.addRow.enabled = match < 0;
 }
 
-// 电脑不分全屏半屏：藏起「手机画面」这一行，下面整体上移，面板高度跟着变
-- (void)layoutPanel {
-    BOOL desk = modelIsDesktop(_model);
-    self.phoneRow.hidden = desk;
-    NSRect lf = self.lowerBox.frame;
-    lf.origin.y = desk ? NSMinY(self.phoneRow.frame) : NSMaxY(self.phoneRow.frame);
-    self.lowerBox.frame = lf;
-    NSRect f = self.root.frame;
-    f.size.height = NSMaxY(lf);
-    if (f.size.height != self.root.frame.size.height) {
-        self.root.frame = f;
-        self.popover.contentSize = f.size;
-    }
-}
-
 // 滚动速度百分比，没设过是 100
+#define SCROLL_MIN 5
+#define SCROLL_MAX 300
 - (NSInteger)scrollPct {
     NSInteger p = [self.ud integerForKey:@"scrollPct"];
-    return p > 0 && p <= 200 ? p : 100;
+    return p >= SCROLL_MIN && p <= SCROLL_MAX ? p : 100;
 }
 
-static NSString *scrollTitle(NSInteger pct) {
-    NSString *t = [NSString stringWithFormat:@"%ld%%", (long)pct];
-    return pct == 100 ? [NSString stringWithFormat:@"%@ %@", t, L(@"原速")] : t;
-}
-
-// 滚动速度的下拉菜单：第一项是按钮标题（当前档位），后面各档，当前档打勾。按钮宽度跟着标题变，右边对齐
-- (void)buildScrollMenu {
-    NSInteger cur = [self scrollPct];
-    NSPopUpButton *b = self.scrollBtn;
-    [b removeAllItems];
-    [b addItemWithTitle:scrollTitle(cur)];
-    for (NSNumber *pct in @[ @200, @150, @100, @70, @50, @35, @25, @18, @12 ]) {
-        NSMenuItem *it = [b.menu addItemWithTitle:scrollTitle(pct.integerValue) action:@selector(scrollPicked:) keyEquivalent:@""];
-        it.target = self;
-        it.tag = pct.integerValue;
-        it.state = pct.integerValue == cur ? NSControlStateValueOn : NSControlStateValueOff;
-    }
-    [b sizeToFit];
-    NSRect f = b.frame;
-    b.frame = NSMakeRect(PANEL_W - PAD + 4 - f.size.width, self.scrollRowY + floor((ROW_H - f.size.height) / 2), f.size.width,
-                         f.size.height);
-}
-
-- (void)scrollPicked:(NSMenuItem *)it {
-    [self.ud setInteger:it.tag forKey:@"scrollPct"];
-    [self buildScrollMenu];
-    if (!scrollSpeedSet(it.tag / 100.0)) {
+- (void)setScrollPct:(NSInteger)p {
+    p = MAX(SCROLL_MIN, MIN(SCROLL_MAX, p));
+    [self.ud setInteger:p forKey:@"scrollPct"];
+    self.scrollField.stringValue = [NSString stringWithFormat:@"%ld", (long)p];
+    if (!scrollSpeedSet(p / 100.0)) {
         // 还没授权：收起面板，让系统的授权提示露出来。授权后自动生效
         [self.popover performClose:nil];
+    }
+}
+
+// − + 每次 5%。自己输入的不是 5 的倍数时，先走到相邻的 5 的倍数
+#define SCROLL_STEP 5
+- (void)scrollStepped:(NSSegmentedControl *)s {
+    NSInteger cur = [self scrollPct];
+    NSInteger next = s.selectedSegment == 1 ? (cur / SCROLL_STEP + 1) * SCROLL_STEP
+                                            : ((cur + SCROLL_STEP - 1) / SCROLL_STEP - 1) * SCROLL_STEP;
+    [self.root.window makeFirstResponder:nil];
+    [self setScrollPct:next];
+}
+
+// 输入完回车，或点到别处结束输入：认数字，夹到 SCROLL_MIN～SCROLL_MAX；不是数字就还原
+- (void)scrollTyped:(NSTextField *)f {
+    NSInteger p = f.integerValue;
+    if (p <= 0) {
+        f.stringValue = [NSString stringWithFormat:@"%ld", (long)[self scrollPct]];
+        return;
+    }
+    if (p != [self scrollPct]) {
+        [self setScrollPct:p];
+    } else {
+        f.stringValue = [NSString stringWithFormat:@"%ld", (long)p];
+    }
+}
+
+- (void)controlTextDidEndEditing:(NSNotification *)n {
+    if (n.object == self.scrollField) {
+        [self scrollTyped:self.scrollField];
     }
 }
 
@@ -533,8 +539,7 @@ static NSString *scrollTitle(NSInteger pct) {
         [[NSMutableAttributedString alloc] initWithString:it.title
                                                attributes:@{NSFontAttributeName : f, NSParagraphStyleAttributeName : ps}];
     [as appendAttributedString:[[NSAttributedString alloc]
-                                   initWithString:[NSString stringWithFormat:@"\t%d × %d", baseW(i, _full),
-                                                                             [self defaultH:i w:baseW(i, _full)]]
+                                   initWithString:[NSString stringWithFormat:@"\t%d × %d", baseW(i), [self defaultH:i w:baseW(i)]]
                                        attributes:@{
                                            NSFontAttributeName : [NSFont monospacedDigitSystemFontOfSize:f.pointSize - 1
                                                                                                  weight:NSFontWeightRegular],
@@ -654,16 +659,7 @@ static CFAbsoluteTime lastApply;
         return;
     }
     int m = (int)it.tag;
-    [self useModel:m w:baseW(m, _full) h:[self defaultH:m w:baseW(m, _full)]];
-}
-
-// 全屏、半屏：显示大小的百分比不变，宽高换成对应的推荐尺寸。只在选了手机时显示
-- (void)fullClicked:(NSSegmentedControl *)s {
-    double pct = (double)_w / baseW(_model, _full);
-    _full = s.selectedSegment == 0;
-    [self.ud setBool:_full forKey:@"full"];
-    int w = roundStep(baseW(_model, _full) * pct);
-    [self useModel:_model w:w h:[self defaultH:_model w:w]];
+    [self useModel:m w:baseW(m) h:[self defaultH:m w:baseW(m)]];
 }
 
 - (void)applyPreset:(NSInteger)i {

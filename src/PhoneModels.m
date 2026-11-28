@@ -67,11 +67,13 @@ SizeRange sizeRange(int m) {
     if (m < 0 || m >= NMODEL) {
         return (SizeRange){WMIN, WMAX, HMIN, HMAX};
     }
-    return modelIsDesktop(m) ? (SizeRange){1200, 2560, 700, 1600} : (SizeRange){600, 1400, 500, 2400};
+    int b = baseW(m);
+    int wmin = clampInt(roundStep(b * SIZE_MIN_PCT), WMIN, WMAX), wmax = clampInt(roundStep(b * SIZE_MAX_PCT), WMIN, WMAX);
+    return modelIsDesktop(m) ? (SizeRange){wmin, wmax, 700, 1600} : (SizeRange){wmin, wmax, HMIN, HMAX};
 }
 
-int baseW(int m, BOOL full) {
-    if (!full || modelIsDesktop(m)) {
+int baseW(int m) {
+    if (modelIsDesktop(m)) {
         return kModels[m].w;
     }
     return roundStep(kModels[m].w * FULL_SCALE);

@@ -18,8 +18,8 @@ extern const int kModelCount;
 #define NMODEL kModelCount
 #define DEFAULT_MODEL 3
 
-// 虚拟屏宽高的总范围和步进（点）。手机、电脑各自的范围见 sizeRange
-#define WMIN 600
+// 虚拟屏宽高的总范围和步进（点）。每个设备的范围见 sizeRange
+#define WMIN 530
 #define WMAX 2560
 #define HMIN 500
 #define HMAX 2400
@@ -45,15 +45,19 @@ static inline int roundStep(double v) {
 
 // 电脑模式：用 MacBook 或外接显示器远程控制，画面按那块屏的比例来
 BOOL modelIsDesktop(int m);
-// 这个设备能调到的宽高范围；m 小于 0 时返回总范围
+// 这个设备能调到的宽高范围；m 小于 0 时返回总范围。宽度是推荐宽度的 SIZE_MIN_PCT～SIZE_MAX_PCT，
+// 但不窄于 WMIN（macOS 要短边至少 525 点才开 2 倍高清，实测见 Snug），不宽于 WMAX
+#define SIZE_MIN_PCT 0.8
+#define SIZE_MAX_PCT 1.6
 SizeRange sizeRange(int m);
-// 手机全屏时的推荐宽度是半屏的 80%：画面铺满时字要更大一些（Pura X View 实测 980 的 80%）
-#define FULL_SCALE 0.8
-// 全屏时状态栏、手势条之外再让出的高度（毫米）：Pura X View 实测 780 宽时 1170 刚好，按物理尺寸算是 1190，差约 2.1mm
+// 手机的推荐宽度（显示大小的 100%）是表里 w 乘这个数（表里的 w、h 是早先给输入法留位置时定的）：
+// 画面铺满时字要更大一些。Pura X View 实测 700 合适：980 × 0.715 ≈ 700
+#define FULL_SCALE 0.715
+// 手机画面在状态栏、手势条之外再让出的高度（毫米）：Pura X View 实测 780 宽时 1170 刚好，按物理尺寸算是 1190，差约 2.1mm
 #define FULL_EXTRA_MM 2.1
-// 推荐宽度，显示大小的 100%：电脑和手机半屏取表里的 w，手机全屏再乘 FULL_SCALE
-int baseW(int m, BOOL full);
-// 手机全屏：宽度为 w 时，画面占满状态栏以下、手势条以上整块屏幕的高度（不给输入法留位置）
+// 推荐宽度，显示大小的 100%：电脑取表里的 w，手机再乘 FULL_SCALE
+int baseW(int m);
+// 手机：宽度为 w 时，画面占满状态栏以下、手势条以上整块屏幕的高度
 int portraitH(int m, int w);
 
 // 按名称找型号，找不到返回 -1

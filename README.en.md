@@ -8,11 +8,11 @@
 
 <p align="center"><a href="#install">Install</a> · <a href="README.md">中文</a></p>
 
-Control a computer from your phone and the wide landscape screen shrinks into a tall portrait phone. The text is too small to read, and the bottom half of the phone is taken up by the keyboard. Control a computer with an ultrawide monitor from a laptop and you get black bars above and below, with a thin strip in the middle. Remote desktop apps change the resolution on their own, and you can't turn that off.
+Control a computer from your phone and the wide landscape screen shrinks into a tall portrait phone. The text is too small to read. Control a computer with an ultrawide monitor from a laptop and you get black bars above and below, with a thin strip in the middle. Remote desktop apps change the resolution on their own, and you can't turn that off.
 
 PhoneMode creates a virtual display as the main screen, sized for the device you're controlling from:
 
-- **Sized for your device**: pick your phone by brand and model. By default the screen fills everything below the status bar; switch to Half when you need to type, and it fits exactly between the status bar and the keyboard. For a computer, pick a 13-inch laptop or a 27-inch monitor, and the screen fills it with no black bars
+- **Sized for your device**: pick your phone by brand and model, and the screen fills everything below the status bar. For a computer, pick a 13-inch laptop or a 27-inch monitor, and the screen fills it with no black bars
 - **Follows UU Remote**: turns on when NetEase UU Remote connects, and turns off about 2 seconds after it disconnects, restoring your original resolution
 - **Fine-tune on the fly**: drag Display Size to scale everything, change Screen Height on its own, or set how fast swiping on your phone scrolls with Scroll Speed
 - **Presets**: save a size as a preset and switch to it with one click. Switching between phone and computer doesn't drop the remote session
@@ -21,16 +21,15 @@ PhoneMode creates a virtual display as the main screen, sized for the device you
 
 ## Usage
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png"><img src="docs/screenshot-light.png" width="300" alt="The menu bar panel: switch, device, phone screen, display size, screen height, scroll speed and presets"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png"><img src="docs/screenshot-light.png" width="300" alt="The menu bar panel: switch, device, display size, screen height, scroll speed and presets"></picture></p>
 
 1. Click the line-chart icon in the menu bar to open the panel. A hollow box means off; a filled box means on
 2. Under "Device", pick what you're controlling from: your phone model, or a laptop or monitor
-3. On a phone, pick Full or Half under "Phone Screen": Full for viewing, Half when you need to type, leaving room for the keyboard at the bottom
-4. "Follow UU Remote" is on by default, so PhoneMode switches as soon as UU connects. You can also use the switch at the top
-5. If the text is too big or too small, drag "Display Size". If the keyboard covers the bottom of the screen, click − next to "Screen Height"
-6. If swiping on your phone scrolls too fast or too slow, pick a level under "Scroll Speed". 100% is UU's own speed. Smooth-scrolling tools like Mos speed it up a lot, so try 25% or lower. The first time, allow Accessibility in System Settings
-7. When it looks right, click "New Preset" to save it. Double-click a preset to rename it; right-click to overwrite it with the current size or delete it
-8. Click "Quit" or press ⌘Q to restore your displays
+3. "Follow UU Remote" is on by default, so PhoneMode switches as soon as UU connects. You can also use the switch at the top
+4. If the text is too big or too small, drag "Display Size". If something covers the bottom of the screen, click − next to "Screen Height"
+5. If swiping on your phone scrolls too fast or too slow, adjust "Scroll Speed": click the number to type a value, or click − or + to change it by 5%. 100% is UU's own speed. Smooth-scrolling tools like Mos speed it up a lot, so try around 25%. The first time, allow Accessibility in System Settings
+6. When it looks right, click "New Preset" to save it. Double-click a preset to rename it; right-click to overwrite it with the current size or delete it
+7. Click "Quit" or press ⌘Q to restore your displays
 
 ## Install
 
