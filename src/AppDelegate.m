@@ -258,8 +258,6 @@ static void placeRight(NSView *v, CGFloat y, NSView *c, CGFloat right) {
     placeRight(v, y, self.sizeLabel, 0);
     self.slider = [NSSlider sliderWithValue:WMIN minValue:WMIN maxValue:WMAX target:self action:@selector(slid:)];
     self.slider.frame = NSMakeRect(PAD - 2, y + 40, PANEL_W - PAD * 2 + 4, 24);
-    // 刻度每 10% 一格（推荐宽度的 80%～160%），能看出 100% 在哪
-    self.slider.numberOfTickMarks = (int)lround((SIZE_MAX_PCT - SIZE_MIN_PCT) * 10) + 1;
     [v addSubview:self.slider];
     NSTextField *l = label(L(@"更大文本"), 11, NSFontWeightRegular, NSColor.secondaryLabelColor);
     [l setFrameOrigin:NSMakePoint(PAD, y + 66)];
@@ -459,6 +457,8 @@ static ClickRow *footRow(NSView *v, CGFloat y, NSString *sym, CGFloat symSize, N
     [self sliderRange:&lo hi:&hi];
     self.slider.minValue = lo;
     self.slider.maxValue = hi;
+    // 刻度每 10% 一格，能看出 100% 在哪
+    self.slider.numberOfTickMarks = (int)lround((hi - lo) / (baseW(_model) * 0.1)) + 1;
     self.slider.doubleValue = _w;
     self.heightLabel.stringValue = [NSString stringWithFormat:@"%d", _h];
     if (self.scrollField.currentEditor == nil) {

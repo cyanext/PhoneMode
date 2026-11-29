@@ -58,8 +58,10 @@ SizeRange sizeRange(int m) {
         return (SizeRange){WMIN, WMAX, HMIN, HMAX};
     }
     int b = baseW(m);
-    int wmin = clampInt(roundStep(b * SIZE_MIN_PCT), WMIN, WMAX), wmax = clampInt(roundStep(b * SIZE_MAX_PCT), WMIN, WMAX);
-    return modelIsDesktop(m) ? (SizeRange){wmin, wmax, 700, 1600} : (SizeRange){wmin, wmax, HMIN, HMAX};
+    BOOL desk = modelIsDesktop(m);
+    int wmin = clampInt(roundStep(b * (desk ? DESK_MIN_PCT : SIZE_MIN_PCT)), WMIN, WMAX);
+    int wmax = clampInt(roundStep(b * SIZE_MAX_PCT), WMIN, WMAX);
+    return desk ? (SizeRange){wmin, wmax, WMIN, 1600} : (SizeRange){wmin, wmax, HMIN, HMAX};
 }
 
 int baseW(int m) {

@@ -45,9 +45,11 @@ static inline int roundStep(double v) {
 
 // 电脑模式：用 MacBook 或外接显示器远程控制，画面按那块屏的比例来
 BOOL modelIsDesktop(int m);
-// 这个设备能调到的宽高范围；m 小于 0 时返回总范围。宽度是推荐宽度的 SIZE_MIN_PCT～SIZE_MAX_PCT，
-// 但不窄于 WMIN（macOS 要短边至少 525 点才开 2 倍高清，实测见 Snug），不宽于 WMAX
+// 这个设备能调到的宽高范围；m 小于 0 时返回总范围。宽度是推荐宽度的 SIZE_MIN_PCT（电脑 DESK_MIN_PCT）～SIZE_MAX_PCT，
+// 但不窄于 WMIN（macOS 要短边至少 525 点才开 2 倍高清，实测见 Snug），不宽于 WMAX；电脑的高是短边，也不低于 WMIN
 #define SIZE_MIN_PCT 0.8
+// 电脑默认分辨率的字偏小，远程软件不全屏时更小，下限放得更低
+#define DESK_MIN_PCT 0.6
 #define SIZE_MAX_PCT 1.6
 SizeRange sizeRange(int m);
 // 手机的推荐宽度（显示大小的 100%）是表里 w 乘这个数（表里的 w、h 是早先给输入法留位置时定的）：
