@@ -89,18 +89,29 @@ void selfTestSchedule(AppDelegate *app) {
                 [app setW:w h:h];
                 waitFor(6, ^BOOL { return mainDisplayIs(w, h); }, ^(BOOL ok3) {
                     check(ok3, [NSString stringWithFormat:@"调回后主屏是 %d×%d", w, h]);
+                    // 比例变了、档位里没有：换一块虚拟屏
+                    int h2 = h + 400 <= HMAX ? h + 400 : h - 400;
                     t = now();
-                    [app setRemoteOn:NO];
-                    check(displayIsClosing() || off(), @"点关闭后进入正在关闭");
-                    waitFor(10, ^BOOL { return off(); }, ^(BOOL ok4) {
-                        check(ok4, [NSString stringWithFormat:@"关闭完成（%.1f 秒）", now() - t]);
-                        check(mainDisplayIs(w0, h0), [NSString stringWithFormat:@"主屏回到 %zu×%zu", w0, h0]);
-                        check(!hasRestoreRecord(), @"恢复标记已清除");
-                        t = now();
-                        [app setRemoteOn:YES];
-                        waitFor(15, ^BOOL { return ready() && mainDisplayIs(w, h); }, ^(BOOL ok5) {
-                            check(ok5, [NSString stringWithFormat:@"再次开启成功（%.1f 秒）", now() - t]);
-                            finish();
+                    [app setW:w h:h2];
+                    waitFor(10, ^BOOL { return ready() && mainDisplayIs(w, h2); }, ^(BOOL ok6) {
+                        check(ok6, [NSString stringWithFormat:@"换比例后主屏是 %d×%d、设好镜像（%.1f 秒）", w, h2, now() - t]);
+                        [app setW:w h:h];
+                        waitFor(10, ^BOOL { return ready() && mainDisplayIs(w, h); }, ^(BOOL ok7) {
+                            check(ok7, [NSString stringWithFormat:@"换回比例后主屏是 %d×%d", w, h]);
+                            t = now();
+                            [app setRemoteOn:NO];
+                            check(displayIsClosing() || off(), @"点关闭后进入正在关闭");
+                            waitFor(10, ^BOOL { return off(); }, ^(BOOL ok4) {
+                                check(ok4, [NSString stringWithFormat:@"关闭完成（%.1f 秒）", now() - t]);
+                                check(mainDisplayIs(w0, h0), [NSString stringWithFormat:@"主屏回到 %zu×%zu", w0, h0]);
+                                check(!hasRestoreRecord(), @"恢复标记已清除");
+                                t = now();
+                                [app setRemoteOn:YES];
+                                waitFor(15, ^BOOL { return ready() && mainDisplayIs(w, h); }, ^(BOOL ok5) {
+                                    check(ok5, [NSString stringWithFormat:@"再次开启成功（%.1f 秒）", now() - t]);
+                                    finish();
+                                });
+                            });
                         });
                     });
                 });

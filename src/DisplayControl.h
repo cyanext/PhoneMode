@@ -4,7 +4,7 @@
 
 // 开启。r 是档位范围（手机、电脑不同）。成功或已经开着返回 YES；正在关闭、私有类取不到、创建失败返回 NO
 BOOL displayOn(int w, int h, SizeRange r);
-// 改虚拟屏尺寸和档位范围，没开时什么也不做。始终用同一块虚拟屏，远程软件不会断
+// 改虚拟屏尺寸和档位范围，没开时什么也不做。档位里有就直接切；比例变了就换一块虚拟屏，期间 displayIsOn 仍为 YES
 void displayResize(int w, int h, SizeRange r);
 // 关闭：解除镜像，等虚拟屏下线后恢复各物理屏，等待期间不占主线程；全部做完后调用 done
 void displayOff(void (^done)(void));

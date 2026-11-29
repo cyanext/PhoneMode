@@ -12,6 +12,9 @@ static NSMutableArray *offWaiters;        // 等关闭完成的回调
 static void (^onDisplayEvent)(BOOL lost); // 通知界面刷新；lost 表示虚拟屏被系统回收了
 static int curW, curH;                    // 虚拟屏应有的尺寸，修复分辨率时用
 static SizeRange curRange;                // 档位的范围：手机和电脑不同
+static unsigned rebuilding;               // 正在换一块虚拟屏（非 0），见 rebuildDisplay
+static CGDirectDisplayID droppedID;       // 刚销毁的虚拟屏的编号，用来确认它真的下线了
+static CFAbsoluteTime droppedAt;
 // 物理屏怎么恢复（关闭时、崩溃后启动时）：
 // 不以开启那一刻的分辨率为准。跟随 UU 时，UU 一连上就先把屏临时降了分辨率，等远程模式开启再拍，拍到的已经是改过的。
 // 以用户自己的显示器配置为准：系统按「接了哪几块屏」分组，把每块屏用户选的分辨率存在当前用户、当前主机的偏好里
@@ -182,11 +185,9 @@ BOOL displayRecoverFromCrash(void) {
 }
 
 // 虚拟屏的一组档位：设定的那档，同比例下宽在 curRange 里，同宽度下高 ±300，都每 STEP 一档。
-// 拖显示大小、调画面高度只是在档位间切换，系统切得又快又稳；重新定义档位（applySettings）
-// 要把虚拟屏和镜像整套重建，开着镜像时一次改动大了会把整机卡住。
-// first 不为 0 时把这档排第一个：重新定义档位时让虚拟屏先停在当前这档不动，再切过去。
+// 拖显示大小、调画面高度只是在档位间切换，系统切得又快又稳；比例变了档位里没有，就换一块虚拟屏（见 displayResize）。
 // 远程软件能切到别的档位，由 enforceTopology 改回来（系统本来也会给虚拟屏补上常见档位）
-static CGVirtualDisplaySettings *settingsFor(int w, int h, int firstW, int firstH) {
+static CGVirtualDisplaySettings *settingsFor(int w, int h) {
     CGVirtualDisplaySettings *s = [NSClassFromString(@"CGVirtualDisplaySettings") new];
     Class M = NSClassFromString(@"CGVirtualDisplayMode");
     if (!s || !M) {
@@ -195,20 +196,15 @@ static CGVirtualDisplaySettings *settingsFor(int w, int h, int firstW, int first
     s.hiDPI = 1;
     NSMutableArray *modes = [NSMutableArray array];
     NSMutableSet *seen = [NSMutableSet set];
-    // 排第一个的当前档位可能在另一种设备的范围里（手机切电脑），只按总范围卡
     void (^add)(int, int) = ^(int x, int y) {
         NSString *k = [NSString stringWithFormat:@"%dx%d", x, y];
-        BOOL keep = x == firstW && y == firstH;
-        SizeRange r = keep ? (SizeRange){WMIN, WMAX, HMIN, HMAX} : curRange;
+        SizeRange r = curRange;
         if (x < r.wmin || x > r.wmax || y < r.hmin || y > r.hmax || [seen containsObject:k]) {
             return;
         }
         [seen addObject:k];
         [modes addObject:[(CGVirtualDisplayMode *)[M alloc] initWithWidth:x height:y refreshRate:60]];
     };
-    if (firstW) {
-        add(firstW, firstH);
-    }
     add(w, h);
     // 和界面上拖显示大小的算法一致：宽度与 w 对齐到 STEP，高度 = 宽度 × 比例四舍五入
     double r = (double)h / w;
@@ -418,7 +414,7 @@ BOOL displayOn(int w, int h, SizeRange r) {
     curRange = r;
     // 私有类按名字取，系统哪天移除了就走「创建失败」，不至于启动不了
     Class D = NSClassFromString(@"CGVirtualDisplayDescriptor"), V = NSClassFromString(@"CGVirtualDisplay");
-    CGVirtualDisplaySettings *st = settingsFor(w, h, 0, 0);
+    CGVirtualDisplaySettings *st = settingsFor(w, h);
     if (!D || !V || !st) {
         return NO;
     }
@@ -517,6 +513,8 @@ static BOOL switchToWanted(CGDirectDisplayID vid) {
     return ok;
 }
 
+static void rebuildDisplay(void);
+
 void displayResize(int w, int h, SizeRange r) {
     curW = w;
     curH = h;
@@ -524,33 +522,46 @@ void displayResize(int w, int h, SizeRange r) {
     if (!vd) {
         return;
     }
-    CGDirectDisplayID vid = vd.displayID;
-    if (switchToWanted(vid)) {
+    if (switchToWanted(vd.displayID)) {
         return;
     }
-    // 档位里没有（调过画面高度、换了设备，比例变了）：按新比例重新定义一组。
-    // 不销毁重建：远程软件截的是这块屏，换一块它会停在旧画面上。当前这档排第一个，虚拟屏先不动，稍后再切过去
-    CGDisplayModeRef cur = CGDisplayCopyDisplayMode(vid);
-    int cw = cur ? (int)CGDisplayModeGetWidth(cur) : 0, ch = cur ? (int)CGDisplayModeGetHeight(cur) : 0;
-    if (cur) {
-        CGDisplayModeRelease(cur);
-    }
-    CGVirtualDisplaySettings *s = settingsFor(w, h, cw, ch);
-    if (!s || ![vd applySettings:s]) {
+    // 档位里没有（换了设备、调过画面高度，比例变了）：换一块新的虚拟屏。
+    // 在开着镜像的虚拟屏上重新定义档位（applySettings），远程画面会一直闪、点击位置错开，要关掉重开才好
+    rebuildDisplay();
+}
+
+// 换一块虚拟屏：解除镜像、销毁旧的，等它下线后按 curW、curH 建新的。物理屏不恢复，整段藏在淡出的黑屏里
+static void dropVirtual(void);
+
+static void rebuildWait(unsigned token) {
+    if (!rebuilding || token != rebuilding) {
         return;
     }
-    unsigned g = gen;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-        if (vd && g == gen && vd.displayID == vid) {
-            switchToWanted(vid);
+    if (displayOnline(droppedID) && CFAbsoluteTimeGetCurrent() - droppedAt < 3) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            rebuildWait(token);
+        });
+        return;
+    }
+    rebuilding = 0;
+    if (!displayOn(curW, curH, curRange)) {
+        fadeInAfter(0);
+        restoreDisplays();
+        if (onDisplayEvent) {
+            onDisplayEvent(NO);
         }
-    });
+    }
+}
+
+static void rebuildDisplay(void) {
+    fadeOut();
+    dropVirtual();
+    static unsigned tokens;
+    rebuilding = ++tokens;
+    rebuildWait(rebuilding);
 }
 
 // 解除镜像并销毁虚拟屏
-static CGDirectDisplayID droppedID; // 刚销毁的虚拟屏的编号，用来确认它真的下线了
-static CFAbsoluteTime droppedAt;
-
 static void dropVirtual(void) {
     CGDirectDisplayID p[16];
     uint32_t n = physicals(vd.displayID, p);
@@ -608,7 +619,7 @@ void displayOff(void (^done)(void)) {
         }
         return;
     }
-    if (!vd && !closing) {
+    if (!vd && !closing && !rebuilding) {
         if (done) {
             done();
         }
@@ -624,6 +635,13 @@ void displayOff(void (^done)(void)) {
         return;
     }
     fadeOut();
+    // 正在换虚拟屏：旧的已经销毁，不再建新的，等旧的下线后恢复
+    if (rebuilding) {
+        rebuilding = 0;
+        closing = YES;
+        scheduleFinishOff(0.25);
+        return;
+    }
     dropVirtual();
     closing = YES;
     scheduleFinishOff(1.5);
@@ -634,9 +652,10 @@ void displayOffSync(void) {
     if (preview) {
         return;
     }
-    if (!vd && !closing) {
+    if (!vd && !closing && !rebuilding) {
         return;
     }
+    rebuilding = 0;
     if (vd) {
         dropVirtual();
     }
@@ -660,7 +679,7 @@ BOOL displayIsPreview(void) {
 }
 
 BOOL displayIsOn(void) {
-    return preview ? previewOn : vd != nil;
+    return preview ? previewOn : vd != nil || rebuilding;
 }
 
 BOOL displayIsMirrored(void) {

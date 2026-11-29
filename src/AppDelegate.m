@@ -960,6 +960,20 @@ static NSImage *statusImage(BOOL on) {
     }
 }
 
+// 分辨率变了，面板还按旧屏幕的位置摆着，会被截掉一截。屏幕连着变几次，停下来后贴着菜单栏图标重新摆一次
+- (void)screensChanged:(NSNotification *)n {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(repositionPanel) object:nil];
+    [self performSelector:@selector(repositionPanel) withObject:nil afterDelay:0.3];
+}
+
+- (void)repositionPanel {
+    if (self.popover.shown) {
+        [self.popover showRelativeToRect:self.statusItem.button.bounds
+                                  ofView:self.statusItem.button
+                           preferredEdge:NSRectEdgeMinY];
+    }
+}
+
 - (void)savePanelShot:(NSString *)path {
     [self refresh];
     NSView *v = self.popover.contentViewController.view;
@@ -1008,6 +1022,10 @@ static NSImage *statusImage(BOOL on) {
     displaySetEventHandler(^(BOOL lost) {
         [me displayEvent:lost];
     });
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(screensChanged:)
+                                               name:NSApplicationDidChangeScreenParametersNotification
+                                             object:nil];
     [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver:self
                                                            selector:@selector(didWake:)
                                                                name:NSWorkspaceDidWakeNotification
